@@ -1,0 +1,20 @@
+{
+  "id": "series-style",
+  "source": "case",
+  "palette": {
+    "primary": "#1f4e79",
+    "secondary": "#2e75b6",
+    "accent": "#c55a11",
+    "neutral": "#7f7f7f",
+    "background": "#ffffff",
+    "text": "#1a1a1a",
+    "edge": "#595959"
+  },
+  "fonts": {
+    "family": "Arial, \"Noto Sans SC\", sans-serif",
+    "sizes": { "title": 20, "label": 13, "annotation": 11, "caption": 10 }
+  },
+  "objects": {},
+  "layout": { "canvas": [1200, 800], "margin": 60, "orientation": "horizontal" },
+  "edges": { "stroke": "edge", "width": 1.2, "arrow": "marker-end" }
+}

@@ -1,0 +1,13 @@
+{
+  "mappings": [
+    {
+      "asset": "icons/membrane.svg",
+      "symbol_id": "icon-membrane",
+      "object_type": "membrane_cell",
+      "figures": [
+        { "figure": "fig1", "positions": ["node-A"], "count": 1 },
+        { "figure": "fig2", "positions": ["node-B"], "count": 1 }
+      ]
+    }
+  ]
+}

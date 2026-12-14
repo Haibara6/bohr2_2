@@ -1,0 +1,13 @@
+{
+  "case_id": "",
+  "status": "success",
+  "figures": [
+    { "id": "fig1", "svg": "figures/fig1.svg", "png": "figures/fig1.png", "status": "ok" }
+  ],
+  "style_config": "style.json",
+  "asset_mapping": "asset-map.json",
+  "preserved": {
+    "fig1": { "nodes": 0, "labels_ok": true, "orientation": "horizontal", "edges": 0, "content_ok": true }
+  },
+  "issues": []
+}
