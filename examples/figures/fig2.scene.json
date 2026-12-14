@@ -1,0 +1,50 @@
+{
+  "figure_id": "fig2",
+  "title": "图 2 剂量与响应",
+  "caption": "示意图，非真实测量数据",
+  "width": 1200,
+  "height": 800,
+  "orientation": "horizontal",
+  "nodes": [
+    {
+      "id": "a",
+      "object": "drug",
+      "label": "低剂量",
+      "x": 0.22,
+      "y": 0.6,
+      "w": 0.18,
+      "h": 0.12,
+      "asset": "icon-drug"
+    },
+    {
+      "id": "b",
+      "object": "cell",
+      "label": "受体",
+      "x": 0.52,
+      "y": 0.6,
+      "w": 0.18,
+      "h": 0.12,
+      "asset": "icon-cell"
+    },
+    {
+      "id": "c",
+      "object": "cell",
+      "label": "响应",
+      "x": 0.82,
+      "y": 0.6,
+      "w": 0.18,
+      "h": 0.12,
+      "asset": "icon-cell"
+    }
+  ],
+  "edges": [
+    {
+      "from": "a",
+      "to": "b"
+    },
+    {
+      "from": "b",
+      "to": "c"
+    }
+  ]
+}

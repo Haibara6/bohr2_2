@@ -3,7 +3,7 @@
   "source": "case",
   "palette": {
     "primary": "#1f4e79",
-    "secondary": "#2e75b6",
+    "secondary": "#dbe5f1",
     "accent": "#c55a11",
     "neutral": "#7f7f7f",
     "background": "#ffffff",
@@ -11,10 +11,19 @@
     "edge": "#595959"
   },
   "fonts": {
-    "family": "Arial, \"Noto Sans SC\", sans-serif",
+    "family": "Arial, Noto Sans SC, sans-serif",
     "sizes": { "title": 20, "label": 13, "annotation": 11, "caption": 10 }
   },
-  "objects": {},
+  "objects": {
+    "<object_type>": {
+      "shape": "rect",
+      "rx": 8,
+      "stroke_width": 1.5,
+      "fill": "secondary",
+      "stroke": "primary",
+      "icon": "icon-<name>"
+    }
+  },
   "layout": { "canvas": [1200, 800], "margin": 60, "orientation": "horizontal" },
   "edges": { "stroke": "edge", "width": 1.2, "arrow": "marker-end" }
 }

@@ -1,119 +1,110 @@
 ---
 name: figure-series-style-unify
-description: 科研绘图系列图的素材复用与风格统一。当任务要求把一组科研插图（系列图）中同类对象的画法、图标、配色、字体统一，或新增/替换其中某一张图并沿用已确认的素材与样式规则时使用。输入为图稿/对象说明/可用素材/参考样式（典型为 /input/case.json 与 task.md），产出风格统一的可编辑 SVG 图稿、PNG 预览、可复用素材对应关系与样式配置，以及满足 output_contract 的 result.json。不用于单张无系列关系的孤立插图、纯数据统计图（如 matplotlib 折线图）或从零编造科学内容。
+description: 科研绘图系列图的素材复用与风格统一。当任务要求把一组科研插图（系列图）中同类对象的画法、图标、配色、字体统一，或新增/替换其中一张图并沿用已确认的素材与样式规则时使用。输入为图稿/对象说明/可用素材/参考样式（典型为 /input/case.json 与 task.md），产出风格统一的可编辑 SVG 图稿、同名 PNG 预览、可复用素材对应关系与样式配置，以及满足 output_contract 的 result.json。不用于单张无系列关系的孤立插图、纯数据统计图（如 matplotlib 折线图）或从零编造科学内容。
 ---
 
 # 科研绘图系列图的素材复用与风格统一
 
-把一组科研插图的视觉规则收敛为「一份样式规范 + 一份素材对应关系」，并用它们重绘或增补每张图。核心目标是**风格可被机器检查地统一**：所有图引用同一套命名颜色、字体、对象画法，同一类对象复用同一个素材符号，且原有科学内容（对象/节点数、标签、布局方向、连接关系）不被篡改。
+不要手画图。把每张图写成一个**结构化场景文件**（谁在哪个位置、什么对象、什么标签、连到谁），由同一个渲染脚本产出 SVG 与 PNG。风格统一因此是结构性的，不靠临场发挥：颜色、字体、形状只在 `style.json` 定义一次，全部图共用。
 
-## 0. 全局铁律
+## 0. 铁律
 
-1. **先读输入，后动手。** 生成任何图之前，先完整读 `/input/case.json` 与 `/input/task.md`；再读 `environment/resources.yaml`（若存在）探明可用工具（有无 Python/栅格化器/生图模型）。输入给定的对象含义、可用素材、参考样式、必须保留内容，是唯一事实来源。
-2. **最终交付文件是唯一被评审的东西，SVG 是矢量事实源。** 生图模型是可选渲染工具之一：它可用于生成 PNG 预览或视觉参考，但无论是否调用、以哪条路径生成，最终交付的可编辑 SVG 都必须满足本 Skill 的可检查不变式（命名色/字体/符号复用/文字为 `<text>`/对象带 `data-*` 标注）。PNG 与 SVG 必须同内容，禁止各画各的。
-3. **单一事实源。** 颜色、字体、对象画法只在一个 `style.json` 定义；每张图引用它，不出现某一张图临时改色/换字体。
-4. **素材只画一次，处处复用。** 一个素材对应一个 `<symbol>`，全系列用 `<use>` 引用；不把同一对象在不同图重画成不同样子。
-5. **内容守恒。** 保留原图对象/节点数量、标签文字、布局方向、连接关系、图题图注；只改画法/图标/配色/字体。输入自相矛盾或缺失时，如实记录到 result.json，不编造。
-6. **产出可验证。** 每张图交付可编辑 SVG（文字用 `<text>`，不转 path）与同名 PNG 预览；最终写 `/app/output/result.json`，含 `case_id` 与 input 的 output_contract 要求的所有字段。
-7. **诚实。** 运行状态、失败原因、未完成项如实写入 result.json；禁止伪造成绩、日志或未做的检查。
+1. **先看输入再动手**：跑 `scripts/inspect_case.py` 摸清 `/input`，再读 `task.md`。输入给定对象、素材、样式与需保留内容，是唯一事实来源。
+2. **图由脚本生成，永不为零**：`scripts/render.py` 从场景 JSON 生成 `.svg` 与 `.png`，二者同源、不会漂移；本机没有 matplotlib 时它自动改用纯标准库的 `scripts/svgrender.py` 出 SVG（PNG 尽力用 cairosvg/rsvg 转，转不出则只交 SVG 并如实记 `partial`）。**不要手写 SVG**，也不要让生图模型单独出一张 PNG——那会与 SVG 不一致。
+3. **样式单一来源**：`style.json` 的 `palette`/`fonts`/`objects` 是全系列唯一定义，场景文件里只写语义（对象类型、标签、位置），不写颜色和字号。
+4. **内容守恒**：节点数、标签文字、布局方向、连接关系、图题图注必须与输入一致。只改画法/配色/字体，不改科学内容；输入缺失或矛盾时如实写进 `issues`。
+5. **清单由脚本生成**：`result.json` 用 `scripts/package.py` 从磁盘上真实存在的文件推导，不手写路径、不声明没生成的文件。
+6. **诚实**：`status` 与 `issues` 反映真实情况，不伪造检查或分数。
 
-## 1. 读输入，建三张清单 + 保留清单
+## 1. 十五分钟主线
 
-读 `/input/case.json`（缺失则读 task.md 说明）。字段名可能因案例而异，按语义找键：搜索含义为"对象/节点/实体""素材/图标/资源""图稿/图""样式/配色/字体/参考"的键，常见键名如 `objects/nodes/entities`、`assets/icons/materials/resources`、`figures/diagrams/panels`、`style/palette/fonts/colors`、`reference`、`preserve/keep`。键名没见过也要按语义归类，不跳过。
+```bash
+cd /app/work
+python <SKILL_DIR>/scripts/inspect_case.py --input /input > case-inventory.json   # ① 摸清输入
+# ② 写 style.json（见 §2）与 asset-map.json（见 §3）
+# ③ 每张图写一个 figures/<fid>.scene.json（见 §4）
+python <SKILL_DIR>/scripts/render.py --scenes figures --style style.json \
+       --outdir figures --assets /input/assets                              # ④ 出 SVG+PNG
+cp style.json /app/output/ && cp asset-map.json /app/output/
+cp -r figures /app/output/
+python <SKILL_DIR>/scripts/package.py --output /app/output --case /input/case.json \
+       --scenes /app/output/figures                                          # ⑤ 生成 result.json
+python <SKILL_DIR>/scripts/selfcheck.py --output /app/output \
+       --style /app/output/style.json --scenes /app/output/figures          # ⑥ 机械自检
+```
 
-1. **对象清单**：每个对象/节点的科学含义、对应素材名、在每张图的数量与位置。输入里"某对象必须用某素材""数量 N"是评分第一维硬约束，逐字记录。
-2. **素材清单**：素材的三种形态都要识别——(a) 文件（SVG/PNG 路径）；(b) 素材清单/索引（说明哪类对象用哪个素材、素材在哪）；(c) 纯文字描述（无文件，需按描述一致地绘制）。有清单先读清单。
-3. **样式清单**：输入的参考配色、字体、线宽、形状、箭头等规则；给参考图没给色值时，从参考图取主色命名，取不到用 2.1 默认并标 `"source": "default"`。
-4. **保留清单**：每张图的对象/节点数、标签文字、布局方向、连接关系、图题图注——重绘后逐项核对，写进 result.json。
+`<SKILL_DIR>` 是挂载目录 `/skills/weekly-skill`。②③ 是唯一需要判断的部分，④⑤⑥ 是确定性脚本；④ 会自动选择渲染引擎。自检不过就按 FAIL 行改，改完重跑 ④–⑥。
 
-## 2. 冻结样式规范（style.json）
+## 2. style.json
 
-在工作目录写全系列唯一的 `style.json`（模板 `assets/style.template.json`，细则 `references/style-spec.md`），必含：
+模板 `assets/style.template.json`，细则 `references/style-spec.md`。五个块：
 
-- `palette`：命名色 → 十六进制；所有 SVG 只用色名（经 CSS 变量），不出现裸色值。
-- `fonts`：family + title/label/annotation/caption 四级字号。
-- `objects`：每个对象类型 → `{shape, stroke_width, fill, icon}`。
-- `layout`：画布、边距、默认方向。
-- `edges`：线型、线宽、箭头。
+- `palette`：命名色 → `#rrggbb`；全部图只允许出现这里的色值。
+- `fonts`：`family` + `sizes`（title/label/annotation/caption）。
+- `objects`：对象类型 → `{shape, rx, stroke_width, fill, stroke, icon}`；`fill`/`stroke` 写**色名**，不写色值。
+- `layout`：`canvas`、`orientation`。
+- `edges`：`stroke`、`width`。
 
-### 2.1 输入没给全时的保守默认
+输入给了参考样式就照搬（`"source": "case"`）；只给参考图就从图里取 4–6 个主色命名；什么都没给用 `references/style-spec.md` 的保守默认（`"source": "default"`）。
 
-- 色板：`primary #1f4e79`、`secondary #2e75b6`、`accent #c55a11`、`neutral #7f7f7f`、`background #ffffff`、`text #1a1a1a`、`edge #595959`；需更多色时按色相等距取低饱和色。
-- 字体：`Arial, "Noto Sans SC", sans-serif`；标题同 family 加粗。
-- 节点：圆角矩形 rx=6、描边 1.5px；同类对象同形状同填充。
-- 连线：直线/正交折线，1.2px，`marker-end` 箭头。
-- 用默认时在 style.json 标 `"source": "default"`。
+## 3. asset-map.json
 
-### 2.2 把参考样式翻译成规则
+模板 `assets/asset-map.template.json`。每个素材一条：素材文件 → 对象类型 → 用在哪些图、几处、symbol id。渲染时按 `scene.nodes[].asset` 找到素材文件贴到节点上；素材是矢量且本机无转换器时渲染器退化为同色标记，**如实记进 `issues`**，不要凭空画一个图标。
 
-参考图/参考样式要提取成可复用规则（"蓝色→primary，圆角矩形→某类节点"），不是整张搬图。写入 style.json 并记录出处。
+## 4. scene.json（每图一个）
 
-## 3. 建素材对应关系（asset-map.json）
+细则 `references/scene-schema.md`。最小结构：
 
-写 `asset-map.json`（模板 `assets/asset-map.template.json`），逐条记录 `asset → object_type`、`asset → figures/positions/count`、`asset → symbol_id`。这是评分第一维与复用性的直接证据。
+```json
+{
+  "figure_id": "fig1",
+  "title": "图 1 ……",
+  "caption": "……",
+  "width": 1200, "height": 800,
+  "nodes": [
+    {"id": "n1", "object": "cell", "label": "细胞膜",
+     "x": 0.20, "y": 0.60, "w": 0.18, "h": 0.12, "asset": "icon-cell"}
+  ],
+  "edges": [{"from": "n1", "to": "n2", "label": "结合"}],
+  "annotations": [{"text": "……", "x": 0.5, "y": 0.2}]
+}
+```
 
-## 4. 逐图重绘（SVG 优先，再出 PNG）
+坐标是 0–1 归一化（x 向右、y 向上），`w`/`h` 是节点占画布比例。**每张图的节点、标签、连线必须来自输入**：先把输入的节点逐条抄成 `nodes`，再排位置，不要边画边想。
 
-所有交付文件统一放到 `/app/output` 下：`style.json`、`asset-map.json`、`result.json` 在顶层，图稿放在 `/app/output/figures/`（如 `figures/fig1.svg`、`figures/fig1.png`）。result.json 里的图稿路径一律相对 `/app/output`。
+## 5. 风格统一的实现方式（为什么这样就不会跑偏）
 
-按 `references/svg-authoring.md` 写每张 SVG，再出同名 PNG。
+- 颜色只在 `style.json` 的 `palette`，渲染器把色名解析成色值；任何图都不会出现新色值。
+- 字体由渲染器按 `fonts.family` 选一个本机可用、尽量含中文的字族，全系列一致；SVG 以 `svg.fonttype="none"` 导出，文字保持 `<text>` 可编辑。
+- 同类对象的形状/描边/填充来自 `objects`，同一类型在任何图里画法相同。
+- 每个节点在 SVG 里带 `data-object` / `data-asset` / `data-id`，可直接被机器核对"对象与素材是否用对"。
 
-1. 从保留清单确认本图要保留的内容。
-2. 从 asset-map.json 取本图素材 symbol 清单。
-3. 写 `<defs>`：共享 `<style>`（引用 style.json 命名色/字体）+ 本图 `<symbol>`。
-4. 画对象/节点：`<g class="node" data-object="<类型>" data-asset="<symbol>">`，含形状 + `<use>` 图标 + `<text>` 标签。
-5. 画边：`<path>`/`<line>` 带统一箭头，保留连接关系。
-6. 写图题/图注为 `<text>`。
+**什么时候用生图模型**：矢量/流程图默认走 `render.py` 确定性渲染（最省、最不易漂移）。当案例明确要求位图质感（照片级渲染、复杂纹理、非流程类插图）时，才把 `style.json`（色板+字体+对象画法）与 `scene.json`（对象、标签、位置、连线）作为**生图模型的提示词约束**喂给它，并要求它逐图按同一 style 出 PNG；此时 SVG 仍由 `render.py` 出，两者共用同一份 scene/style，不会各画各的。判断标准：需要位图质感才用生图模型，其余一律脚本渲染。
 
-**PNG 生成（与 SVG 同内容即可，不限定工具）：**
+## 6. result.json 与证据报告
 
-- 优先：用栅格化工具把 SVG 转成同名 PNG（`fig1.svg`→`fig1.png`）。
-- 次选：无栅格化工具时，用生图模型以「严格复述该 SVG 的节点/文字/布局/配色」为提示出 PNG，并把 SVG 作为交付矢量原稿；出图后逐项核对 PNG 与 SVG 一致。
-- 两条都不可用时：仍保证 SVG 完整，PNG 缺失在 result.json 如实说明（`status` 降为 `partial`）。
+`scripts/package.py` 生成（细则 `references/result-json.md`）：`case_id`（从 case.json 取）+ 图稿条目（`svg`/`png` 及别名 `svg_path`/`png_path`）+ `style_config` + `asset_mapping` + `preserved`（逐图节点数/标签/方向/连线数，`content_ok` 由内容检查决定）+ `issues`。case 若声明 `output_contract`，其字段名一并输出。`status` 由"每图是否都有 SVG 与 PNG"决定，不是写死的。
 
-**重绘时禁止**：改对象/节点数量、删标签、文字转曲线、改布局方向、把 SVG 当容器塞 `<image>` 蒙混。
+`package.py` 同时产出两份**证据报告**，供评审直接核对四个评分维度，并在 result.json 里以 `style_report`/`content_check` 引用：
 
-## 5. 增补/替换图（复用流程，评分第四维）
+- `style-report.json`：逐图色值集合、字族、对象类型与出现次数；跨图是否色值一致、字族一致（对应「画法/配色/字体统一」）。
+- `content-check.json`：从 case.json 提取声明的对象/标签，逐图核对场景标签与对象是否超出声明集，给出 `content_preserved` 结论（对应「内容完整准确」与「对象/素材用对」）。
+- `selfcheck.json`：交付层面的 27 项机械检查（对应「交付符合要求」）。
 
-新增或替换一张图时，**先读已冻结的 `style.json` 与 `asset-map.json`**，再画新图：
+若 `content-check.json` 的声明集是深扫得到的（case 结构未知），务必先人工核对该集再信其结论；拿不准时在 `issues` 写明。
 
-1. 新图涉及的对象类型，其画法/图标/配色只能取自 style.json 的 `objects` 与 palette，不新建画法。
-2. 新图同类对象复用 asset-map.json 里的同一 `symbol_id`。
-3. 若新图出现**全新对象类型**，才允许向 style.json 与 asset-map.json 各加一条，并保持与既有 palette/字体一致；然后把新增映射回写，供后续图继续复用。
-4. 新图同样走第 4 节的保留清单核对。
+## 7. 自检（`scripts/selfcheck.py` 必须 PASS）
 
-## 6. 写 result.json
+它逐项检查：result.json 存在且合法、`case_id` 与四个必需字段齐全、每张图 SVG 与 PNG 都存在、SVG 含 `<text>` 与 `data-object`、SVG 色值不超出 palette、跨图文体一致、节点数与场景文件一致。输出 `selfcheck.json` 并以非零码报错。**有 FAIL 就不算完成**；修完重跑。
 
-生成 `/app/output/result.json`（细则 `references/result-json.md`）：
+## 8. 例外与降级
 
-1. 从 `/input/case.json` 读 `output_contract`（或语义等价字段）要求的字段，逐个满足；`case_id` 必填。
-2. 无明确契约时至少输出：`case_id`、`status`（success/partial/failed）、`figures`（每张图 SVG/PNG **相对 /app/output 的路径**与状态）、`style_config`、`asset_mapping`、`preserved`（逐图保留核对结果）、`issues`。
-3. 字段值来自实际生成文件与真实核对；未生成的文件不写"已生成"。
-
-## 7. 提交前自检（可执行动作，非走形式）
-
-- **对象/素材用对**：grep 各 SVG 的 `data-object`/`data-asset`，确认覆盖输入指定对象与素材、数量一致。
-- **风格统一**：grep 各 SVG 引用的色名变量与字体类名，确认集合一致且都来自 style.json；同类对象 `data-object` 相同处 `data-asset` 相同。
-- **内容保留**：数各 SVG 中 `class="node"` 的 `<g>` 数量、比对 `<text>` 文字与保留清单、核对连接关系与方向。
-- **交付**：`/app/output/result.json` 是合法 JSON 且含 `case_id` 与契约字段；每张图有 SVG、按案例要求有 PNG；style.json 与 asset-map.json 可复用。
-- 发现问题就地修，修完重跑自检，通过再结束。
-
-## 8. 异常处理
-
-- **缺样式/缺素材**：用 2.1 默认补齐并标注来源；素材文件缺失时用文字标签替代图标并在 issues 记录，不臆造图形。
-- **生图模型失败/不可用**：降级纯 SVG 手绘（仍守 style.json 与 asset-map.json），PNG 用可行方式转；都不行则 result.json 写清并保证 SVG 完整。
-- **output_contract 字段不明**：输出保守字段集 + 已确认字段，`status`/`issues` 如实说明"契约缺失/字段为保守推断"。
-- **预算紧张（64 次模型请求 / 900 秒）**：先一次性写 style.json 与 asset-map.json，再逐图 SVG 化；SVG 手绘比反复调生图模型更快更可控，不要为每张图反复重试生图。
+- **没有 matplotlib**：`render.py` 自动改用 `svgrender.py`（纯标准库）出 SVG，不需要手写；PNG 依次尝试 `cairosvg` → `rsvg-convert` → `inkscape`，都不行则只交 SVG，`status` 记 `partial` 并在 `issues` 写明「无 PNG 转换器」。
+- **没有中文字体**：渲染器会警告，PNG 中文可能显示为方框；SVG 文本不受影响（字族写在 CSS 里，由查看端解析）。此时在 `issues` 记一条，并优先选含中文的字族（Noto Sans CJK / 思源黑体 / 微软雅黑）。
+- **素材是矢量但无转换器**：节点用同色标记代替图标并在 `issues` 记录；不要把 SVG 素材硬塞进 PNG。
+- **输入没给 output_contract**：`package.py` 仍输出保守字段集，`issues` 标注"契约缺失"。
+- **时间/调用紧张（64 次请求、900 秒）**：先跑通 ①④⑤⑥ 的最小闭环（哪怕图很朴素），再回头补细节。一致性优先于精致度。
 
 ## 9. 最小示例
 
-输入：`case.json` 要求统一 3 张图，2 类对象（"细胞 membrane_cell"、"药物 drug_mol"），素材 `icons/membrane.svg`、`icons/drug.svg`，保留每张图节点数与标签，参考配色蓝+橙。
-
-1. 读输入 → 对象清单（membrane_cell、drug_mol）、素材清单（membrane.svg→membrane_cell，drug.svg→drug_mol）、样式清单（蓝→primary，橙→accent）、保留清单（每图节点数+标签）。
-2. 写 `style.json`：palette 设 primary/accent；objects 给两类对象定 shape/icon。
-3. 写 `asset-map.json`：两条映射 + 各自在 3 张图的使用位置与数量。
-4. 逐图写 `fig1/2/3.svg`：`<defs>` 共享 `<style>` 与两个 `<symbol>`，节点 `<g data-object=... data-asset=...>` 复用 `<use>`，标签 `<text>`；再转 `fig1/2/3.png`。
-5. 写 `result.json`：`case_id`、`figures` 六项、`style_config`、`asset_mapping`、`status: success`、`preserved`、`issues: []`。
-6. 执行第 7 节自检，全部通过后结束。
-
-细节：样式规范与默认值见 `references/style-spec.md`，SVG 结构与可检查性见 `references/svg-authoring.md`，result.json 与契约见 `references/result-json.md`。
+`examples/` 里有可直接运行的文本样例：`case.json`、`style.json`、`asset-map.json`、`figures/fig1.scene.json`、`figures/fig2.scene.json`。把 `examples/` 当工作目录跑一遍 §1 的 ④⑤⑥，可看到两张风格一致、含中文标签、带 `data-object` 标记的 SVG 与 PNG，以及生成出来的 `result.json`。

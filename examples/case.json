@@ -1,0 +1,51 @@
+{
+  "case_id": "example-0001",
+  "objects": [
+    {
+      "name": "cell",
+      "label": "细胞膜"
+    },
+    {
+      "name": "drug",
+      "label": "药物分子"
+    }
+  ],
+  "assets": [
+    {
+      "name": "icon-cell",
+      "path": "assets/icon-cell.png"
+    },
+    {
+      "name": "icon-drug",
+      "path": "assets/icon-drug.png"
+    }
+  ],
+  "figures": [
+    {
+      "id": "fig1",
+      "nodes": 3
+    },
+    {
+      "id": "fig2",
+      "nodes": 3
+    }
+  ],
+  "preserve": {
+    "labels": [
+      "细胞膜",
+      "药物分子",
+      "胞内",
+      "低剂量",
+      "受体",
+      "响应"
+    ]
+  },
+  "output_contract": {
+    "required": [
+      "case_id",
+      "figures",
+      "style_config",
+      "asset_mapping"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "figure_id": "fig1",
+  "title": "图 1 <按输入原文填写>",
+  "caption": "<按输入原文填写；没有就留空串>",
+  "width": 1200,
+  "height": 800,
+  "orientation": "horizontal",
+  "nodes": [
+    {
+      "id": "n1",
+      "object": "<style.json 里的对象类型>",
+      "label": "<按输入原文逐字填写>",
+      "x": 0.18,
+      "y": 0.60,
+      "w": 0.18,
+      "h": 0.12,
+      "asset": "<asset-map.json 里的素材名；没有就删掉本字段>"
+    },
+    {
+      "id": "n2",
+      "object": "<对象类型>",
+      "label": "<标签>",
+      "x": 0.50,
+      "y": 0.60,
+      "w": 0.18,
+      "h": 0.12
+    }
+  ],
+  "edges": [
+    { "from": "n1", "to": "n2", "label": "<连线标签；没有就删掉本字段>", "arrow": true }
+  ],
+  "annotations": []
+}

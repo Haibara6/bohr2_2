@@ -25,11 +25,12 @@
   },
   "objects": {
     "<object_type>": {
-      "shape": "rect | circle | ellipse | hexagon | path",
-      "rx": 6,
+      "shape": "rect | circle",
+      "rx": 8,
       "stroke_width": 1.5,
-      "fill": "primary",
-      "icon": "symbol_id"
+      "fill": "secondary",
+      "stroke": "primary",
+      "icon": "icon-<name>"
     }
   },
   "layout": { "canvas": [1200, 800], "margin": 60, "orientation": "horizontal" },
